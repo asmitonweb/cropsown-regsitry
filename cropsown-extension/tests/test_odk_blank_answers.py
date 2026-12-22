@@ -141,3 +141,42 @@ def test_harvest_answers_that_fit_are_kept_as_entered(answers):
 def test_harvest_answers_that_do_not_fit_are_refused(answers, message):
     with pytest.raises(Exception, match=f'^{message}$'):
         harvest_with(**answers)
+
+
+def uploaded(at, date):
+    row = {'land_info_id': 'L1', 'crop_details': {'collected_gc': date}}
+    return render(cult_land_prep=[row], __system={'submissionDate': at})['cs_cultivation_details'][0]['actual_cultivation_date']
+
+
+@pytest.mark.parametrize('at,date', [('2026-11-11T21:00:00.000Z', '2026-11-12'), ('2026-11-30T23:59:00.000Z', '2026-12-01'),
+                                     ('2026-12-31T22:00:00.000Z', '2027-01-01'), ('2028-02-28T22:00:00.000Z', '2028-02-29')])
+def test_a_date_that_is_today_in_addis_ababa_is_accepted(at, date):
+    assert uploaded(at, date) == date
+
+
+@pytest.mark.parametrize('at,date', [('2026-11-11T20:59:00.000Z', '2026-11-12'), ('2026-11-11T22:00:00.000Z', '2026-11-13'),
+                                     ('2026-02-28T12:00:00.000Z', '2026-03-01')])
+def test_a_date_after_today_in_addis_ababa_is_refused(at, date):
+    with pytest.raises(Exception, match='^Actual cultivation date cannot be in the future$'):
+        uploaded(at, date)
+
+
+def cluster_harvest(**answers):
+    row = {'cluster_status_ids': 'clustered', 'clustered_details': {'cluster_qty_harvested': 0.3, **answers}}
+    return stage('harvesting', row)['cs_harvest_details'][0]
+
+
+def test_cluster_harvest_answers_that_fit_are_kept_as_entered():
+    row = cluster_harvest(cluster_post_harvest_loss_pct=100, cluster_qty_stored=0.1, cluster_qty_sold=0.2)
+    assert (row['cluster_post_harvest_loss_pct'], row['cluster_qty_stored'], row['cluster_qty_sold']) == (100, 0.1, 0.2)
+
+
+@pytest.mark.parametrize('answers,message', [
+    ({'cluster_post_harvest_loss_pct': 101}, r'Post-harvest loss \(cluster\) \(%\) must be between 0 and 100'),
+    ({'cluster_post_harvest_loss_pct': -1}, r'Post-harvest loss \(cluster\) \(%\) must be between 0 and 100'),
+    ({'cluster_qty_stored': 0.2, 'cluster_qty_sold': 0.2},
+     r'Quantity stored plus quantity sold \(cluster\) must not be more than the quantity harvested \(cluster\)'),
+])
+def test_cluster_harvest_answers_that_do_not_fit_are_refused(answers, message):
+    with pytest.raises(Exception, match=f'^{message}$'):
+        cluster_harvest(**answers)

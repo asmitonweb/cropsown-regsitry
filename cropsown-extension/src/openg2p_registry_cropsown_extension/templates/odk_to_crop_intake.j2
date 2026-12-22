@@ -24,6 +24,8 @@
 {#- A blank answer is no value: the registry never gets a made-up number, date or choice. 0 stays 0. -#}
 {% macro num(value) -%}{{ (value | float) if value not in [none, ''] else 'null' }}{%- endmacro %}
 {% macro whole(value) -%}{{ (value | int) if value not in [none, ''] else 'null' }}{%- endmacro %}
+{#- Days since a fixed start, to compare YYYY-MM-DD dates a day apart. -#}
+{% macro day_number(value) -%}{% set y, m, d = value.split('-') | map('int') %}{% if m <= 2 %}{% set y, m = y - 1, m + 12 %}{% endif %}{{ 365 * y + y // 4 - y // 100 + y // 400 + (153 * (m - 3) + 2) // 5 + d }}{%- endmacro %}
 {#- The Plan and Preparation forms calculate 0 hectares for a blank timad answer. -#}
 {% macro hectares(row) -%}{{ num(none if row.get('cluster_area_timad') in [none, ''] and row.get('cluster_area_hectare') in [0, '0'] else row.get('cluster_area_hectare')) }}{%- endmacro %}
 {#- A Region / Zone / Woreda / Kebele answer as the Master Data geo unit id. Since
@@ -473,7 +475,8 @@
     {% endfor %}
     {% set prep_methods_str = prep_methods_clean | join(',') %}
     {% set cult_dt = cd.get('collected_gc') or '' %}
-    {% if sub_dt and cult_dt > sub_dt %}{{ refuse('Actual cultivation date cannot be in the future') }}{% endif %}
+    {#- The upload time is UTC; in Addis Ababa (UTC+3) it is already the next day from 21:00. -#}
+    {% if sub_dt and cult_dt > sub_dt and day_number(cult_dt) | int - day_number(sub_dt) | int > (1 if sub_date.endswith('Z') and sub_date[11:13] >= '21' else 0) %}{{ refuse('Actual cultivation date cannot be in the future') }}{% endif %}
     {#- ODK asks "Is plot registered?" (is_plot_registered): yes stores is_plot_not_registered false. -#}
     {% set is_plot_unreg = ('false' if p.get('is_plot_registered') == 'yes' else 'true') if p.get('is_plot_registered') else yes_no(p.get('is_plot_not_registered')) %}
     {#- "Is planning record created?": yes keeps only Land ID and land area (the land is in
@@ -863,6 +866,8 @@
     {% set cl_loss_pct = cl_info.get('post_harvest_loss_pct') if cl_info.get('post_harvest_loss_pct') is not none else cl_info.get('cluster_post_harvest_loss_pct') %}
     {% set cl_s_qty = cl_info.get('qty_stored') if cl_info.get('qty_stored') is not none else cl_info.get('cluster_qty_stored') %}
     {% set cl_sold_qty = cl_info.get('qty_sold') if cl_info.get('qty_sold') is not none else cl_info.get('cluster_qty_sold') %}
+    {% if has_cl and cl_loss_pct not in [none, ''] and not 0 <= cl_loss_pct | float <= 100 %}{{ refuse('Post-harvest loss (cluster) (%) must be between 0 and 100') }}{% endif %}
+    {% if has_cl and cl_qty not in [none, ''] and cl_qty | float >= 0 and (cl_s_qty or 0) | float + (cl_sold_qty or 0) | float > cl_qty | float + 0.000001 %}{{ refuse('Quantity stored plus quantity sold (cluster) must not be more than the quantity harvested (cluster)') }}{% endif %}
     {% set raw_crop = (ih_info.get('actual_crop_name') or ih_info.get('crop_name_id') or h.get('commodity') or ih_info.get('commodity') or '') | lower %}
     {% set crop_val = crop_map.get(raw_crop, ih_info.get('actual_crop_name') or ih_info.get('crop_name_id') or h.get('commodity') or ih_info.get('commodity') or '') %}
     {% set cl_name = cl_info.get('cluster_fpc_name') or cl_info.get('cluster_name') or cl_info.get('harvest_fpc_name') or h.get('cluster_name') or '' %}
