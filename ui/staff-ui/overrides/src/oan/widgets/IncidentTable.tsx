@@ -54,21 +54,21 @@ export function IncidentTable({ config }: { config: Config }) {
             <DialogTableWidget config={table as never} />
             {!report.lands.length && <Note>{say(...NO_LAND)}</Note>}
             {report.nothingNeeded && (
-                <Note>{say('oan_incident_none_needed', 'No Sowing row has Pest / Disease Occurrence Yes, so nothing has to be entered here.')}</Note>
+                <Note>{say('validation_incident_none_needed', 'No Sowing row has Pest / Disease Occurrence Yes, so nothing has to be entered here.')}</Note>
             )}
             {report.missing.length > 0 && <Note alert>{`${say(...MISSING)} ${report.missing.join(', ')}`}</Note>}
             {report.stale.length > 0 && (
                 <Note alert>
-                    {`${say('oan_incident_stale', 'These incidents no longer agree with the Sowing details; edit them and choose the land again, or delete them. Land ID:')} ${report.stale.join(', ')}`}
+                    {`${say('validation_incident_stale', 'These incidents no longer agree with the Sowing details; edit them and choose the land again, or delete them. Land ID:')} ${report.stale.join(', ')}`}
                 </Note>
             )}
         </SowingContext.Provider>
     );
 }
 
-const NO_LAND = ['oan_incident_no_land', 'Enter the land in the Sowing details first; it can then be chosen here.'] as const;
+const NO_LAND = ['validation_incident_no_land', 'Enter the land in the Sowing details first; it can then be chosen here.'] as const;
 /** Also said by the intake form at Submit. */
-export const MISSING = ['oan_incident_missing', 'Pest / Disease Occurrence is Yes in the Sowing details; add at least one infestation incident for Land ID:'] as const;
+export const MISSING = ['validation_incident_missing', 'Pest / Disease Occurrence is Yes in the Sowing details; add at least one infestation incident for Land ID:'] as const;
 
 /** The table widget: the incidents where the metadata marks them and rows can be entered, else as before. */
 export function OanTableWidget({ config }: { config: Config }) {
@@ -113,7 +113,7 @@ function SowingLandPicker({ config }: { config: Config }) {
                 config={config}
                 value={value}
                 choices={choices}
-                prompt={say('oan_incident_pick', 'Choose a land and crop')}
+                prompt={say('validation_incident_pick', 'Choose a land and crop')}
                 onPick={(key) => {
                     const land = lands.find((item) => item.key === key);
                     if (land) dispatch(setValues(withPrefix(prefix, incidentCells(land, columns)) as never));
@@ -121,7 +121,7 @@ function SowingLandPicker({ config }: { config: Config }) {
             />
             {!lands.length && <Note alert>{say(...NO_LAND)}</Note>}
             {lands.length > 0 && isStale(row, lands, columns) && (
-                <Note alert>{say('oan_incident_choose_again', 'The Sowing details no longer have this land with this crop and cluster; choose the land again.')}</Note>
+                <Note alert>{say('validation_incident_choose_again', 'The Sowing details no longer have this land with this crop and cluster; choose the land again.')}</Note>
             )}
             <SaveError config={config} value={value} />
         </Field>
