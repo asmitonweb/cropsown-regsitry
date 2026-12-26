@@ -23,7 +23,8 @@ interface Props {
 }
 
 // OAN: same as the platform's, except that Submit stops while a sown land with a pest or disease has no
-// infestation incident (see oan/widgets/incidentRules.ts). The new form and a reopened draft both submit here.
+// infestation incident, or an incident does not agree with its Sowing row (see oan/widgets/incidentRules.ts).
+// The new form and a reopened draft both submit here.
 export default function IntakeFormSections({
   sectionsConfig,
   schemaData,

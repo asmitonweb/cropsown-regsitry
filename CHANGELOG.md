@@ -105,6 +105,10 @@ the git log and the pull requests.
 - A Farmer deactivated (or reactivated) in the Farmer Registry now changes the Farmer's status here: the Farmer profile notice asks for a change on the Farmer record status section, which follows the same approval policy as the identity update from the notice.
 - The lists of lands, crops and plans in the four crop forms show an area as it was entered: 10.13, not
   10.1300000000000007815970093361102044582366943359375, which is how the database keeps it. Real decimals (0.125) stay.
+- The Sowing form is not submitted while an infestation incident does not agree with the Sowing details, for example
+  after the crop of the row was changed or the row was removed: the message names the land until it is chosen again
+  or the incident is deleted, on a new form and on a reopened draft, whatever sent it. A cluster name written with
+  other capitals, a crop on a clustered land and values left empty are no disagreement.
 
 ### Added
 
