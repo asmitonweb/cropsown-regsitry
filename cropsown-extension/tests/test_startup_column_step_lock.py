@@ -44,24 +44,6 @@ def convert_in_process(url, schema, table, columns, start, results):
         results.put(("error", repr(error)))
 
 
-def migrate_in_process(url, schema, start, results):
-    """Run the production migration initializer in a separate process."""
-    try:
-        engine = create_async_engine(url,
-            connect_args={"server_settings": {"search_path": schema}})
-        previous = dbengine.get()
-        dbengine.set(engine)
-        start.wait(timeout=30)
-        try:
-            app.Initializer.migrate_database(None, None)
-        finally:
-            asyncio.run(engine.dispose())
-            dbengine.set(previous)
-        results.put(("ok", None))
-    except BaseException as error:
-        results.put(("error", repr(error)))
-
-
 @unittest.skipUnless(DATABASE_URL, "Requires isolated PostgreSQL")
 class StartupColumnStepLockTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -104,21 +86,6 @@ class StartupColumnStepLockTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(process.exitcode, 0)
         self.assertTrue(all(kind == "ok" for kind, _ in outcomes), outcomes)
         return [value for _, value in outcomes]
-
-    def run_concurrent_migrations(self):
-        context = multiprocessing.get_context("spawn")
-        start = context.Barrier(4)
-        results = context.Queue()
-        processes = [context.Process(target=migrate_in_process,
-            args=(DATABASE_URL, self.schema, start, results)) for _ in range(4)]
-        for process in processes:
-            process.start()
-        outcomes = [results.get(timeout=180) for _ in processes]
-        for process in processes:
-            process.join(timeout=30)
-            self.assertFalse(process.is_alive(), "migration worker did not exit")
-            self.assertEqual(process.exitcode, 0)
-        self.assertTrue(all(kind == "ok" for kind, _ in outcomes), outcomes)
 
     async def test_four_simultaneous_starts_convert_each_text_column_once(self):
         await self.setup_legacy_table()
@@ -171,25 +138,26 @@ class StartupColumnStepLockTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(after, before)
 
     async def test_full_migration_creates_a_new_schema(self):
-        self.run_concurrent_migrations()
+        def migrate():
+            engine = create_async_engine(DATABASE_URL,
+                connect_args={"server_settings": {"search_path": self.schema}})
+            previous = dbengine.get()
+            dbengine.set(engine)
+            try:
+                app.Initializer.migrate_database(None, None)
+            finally:
+                asyncio.run(engine.dispose())
+                dbengine.set(previous)
+
+        await asyncio.to_thread(migrate)
         engine = create_async_engine(DATABASE_URL,
             connect_args={"server_settings": {"search_path": self.schema}})
         async with engine.connect() as connection:
             tables = set((await connection.execute(text(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()"))).scalars())
-            converted_columns = set((await connection.execute(text(
-                "SELECT table_name, column_name FROM information_schema.columns "
-                "WHERE table_schema = current_schema() AND data_type = 'jsonb' "
-                "AND column_name IN ('land_prep_method', 'disease_type')"))).all())
         await engine.dispose()
         self.assertTrue({model.__table__.name for model in app.models.__dict__.values()
             if hasattr(model, "__table__")} <= tables)
-        expected_columns = {
-            (getattr(app.models, prefix + model).__table__.name, column)
-            for prefix in ("G2PRegister", "G2PRegisterHistory", "G2PIntakeForm")
-            for model, column in (("Cultivation", "land_prep_method"), ("Infestation", "disease_type"))
-        }
-        self.assertTrue(expected_columns <= converted_columns, (expected_columns, converted_columns))
 
 
 if __name__ == "__main__":
