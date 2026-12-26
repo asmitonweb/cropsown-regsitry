@@ -97,6 +97,7 @@ class StartupColumnStepLockTests(unittest.IsolatedAsyncioTestCase):
             types = await connection.execute(text(
                 "SELECT column_name, data_type FROM information_schema.columns "
                 "WHERE table_schema = current_schema() AND table_name = 'startup_columns' "
+                "AND column_name IN ('first_value', 'second_value') "
                 "ORDER BY column_name"))
             values = await connection.execute(text(
                 "SELECT first_value::text, second_value::text FROM startup_columns ORDER BY id"))
