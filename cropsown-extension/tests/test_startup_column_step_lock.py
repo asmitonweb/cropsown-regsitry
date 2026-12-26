@@ -99,8 +99,8 @@ class StartupColumnStepLockTests(unittest.IsolatedAsyncioTestCase):
                 "WHERE table_schema = current_schema() AND table_name = 'startup_columns' "
                 "AND column_name IN ('first_value', 'second_value') "
                 "ORDER BY column_name"))
-            values = await connection.execute(text(
-                "SELECT first_value::text, second_value::text FROM startup_columns ORDER BY id"))
+            values = list(await connection.execute(text(
+                "SELECT first_value::text, second_value::text FROM startup_columns ORDER BY id")))
             self.assertEqual(list(types), [("first_value", "jsonb"), ("second_value", "jsonb")])
             expected = [None, None, None, ["WHEAT"], ["A", "B", "C"], ["X", "Y"]]
             decoded = lambda value: None if value is None else json.loads(value)
