@@ -1,6 +1,6 @@
 // Infestation incidents and the Sowing rows they belong to: which land and crop an incident can name,
 // what it takes from the Sowing row, and which lands still need an incident.
-// Pure helpers; IncidentTable.tsx shows them, the intake page asks incidentStop() at Submit.
+// Pure helpers; IncidentTable.tsx shows them, the intake form asks incidentStop() at Submit.
 //
 // The section metadata names the parts:
 //   on the table   "oan-sowing-register": "<register id>"   the rows the lands come from
@@ -129,7 +129,9 @@ function markedTables(node: unknown): Row[] {
 }
 
 // At Submit: the lands that need an incident and have none, in the forms that ask for incidents.
-export function incidentStop(sections: unknown, values: Row): string[] {
+// Of a section the form does not hold yet, the saved rows count.
+export function incidentStop(sections: unknown, open: Row, saved: Row = {}): string[] {
+    const values = { ...saved, ...open };
     return markedTables(sections).flatMap((table) =>
         incidentReport(rowsIn(values, text(table[SOWING_REGISTER])), rowsIn(values, registerOf(table)), table['widget-data-columns'] ?? []).missing);
 }

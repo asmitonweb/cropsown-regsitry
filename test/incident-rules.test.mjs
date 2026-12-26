@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { keepOpenIntake, openIntakeValues } from '../ui/staff-ui/overrides/src/oan/openIntake.ts';
 
 // The app's bundler finds './lookups' without its extension; Node wants it.
 registerHooks({
@@ -126,13 +125,18 @@ test('type, date, severity and damage are checked in the row window, not in the 
   for (const bad of ['101', '100.5', '-1', '1000', 'ten', '1.2.3', '%', '5 5']) assert.doesNotMatch(bad, new RegExp(pattern), bad);
 });
 
-test('the page reads the values of the form that is open', () => {
-  assert.deepEqual(openIntakeValues(), {});
-  const store = (values) => ({ getState: () => ({ widget: { values } }) });
-  const endFirst = keepOpenIntake(store({ a: 1 }));
-  const endSecond = keepOpenIntake(store({ a: 2 }));
-  endFirst(); // the next form is already open
-  assert.deepEqual(openIntakeValues(), { a: 2 });
-  endSecond();
-  assert.deepEqual(openIntakeValues(), {});
+test('a reopened draft: its saved rows count until the form holds them, then what the form holds', () => {
+  const yes = form([{ ...independent, has_pest_disease: true }]);
+  const ask = (open, saved) => incidentStop([section], open, saved);
+  assert.deepEqual(ask({}, yes), ['LAND-1']);
+  assert.deepEqual(ask({}, { ...yes, [INCIDENTS]: { records: [incident] } }), []);
+  assert.deepEqual(ask(form([independent]), yes), []); // changed to No since
+  assert.deepEqual(ask({ [INCIDENTS]: { records: [] } }, { ...yes, [INCIDENTS]: { records: [incident] } }), ['LAND-1']); // incident taken out
+});
+
+test('the Submit of every intake form asks for the incidents, on the new form and on a reopened draft', () => {
+  const shared = readFileSync(new URL('../ui/staff-ui/overrides/src/features/intake-form/components/IntakeFormSections.tsx', import.meta.url), 'utf8');
+  assert.match(shared, /const submit = useIncidentStop\(sectionsConfig, schemaData, widgetStore, onSubmit\);/);
+  assert.match(shared, /onClick=\{submit\}/);
+  assert.doesNotMatch(shared, /onClick=\{onSubmit\}/);
 });

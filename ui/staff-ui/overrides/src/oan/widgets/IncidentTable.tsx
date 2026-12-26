@@ -67,7 +67,7 @@ export function IncidentTable({ config }: { config: Config }) {
 }
 
 const NO_LAND = ['oan_incident_no_land', 'Enter the land in the Sowing details first; it can then be chosen here.'] as const;
-/** Also said by the intake page at Submit. */
+/** Also said by the intake form at Submit. */
 export const MISSING = ['oan_incident_missing', 'Pest / Disease Occurrence is Yes in the Sowing details; add at least one infestation incident for Land ID:'] as const;
 
 /** The table widget: the incidents where the metadata marks them and rows can be entered, else as before. */
